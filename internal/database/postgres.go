@@ -3,7 +3,9 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"order-service/internal/models"
+	"os"
 	"time"
 
 	_ "github.com/lib/pq"
@@ -172,6 +174,35 @@ func (p *PostgresDB) GetAllOrders() ([]*models.Order, error) {
 	}
 
 	return orders, nil
+}
+
+func Connect() (*sql.DB, error) {
+	dsn := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
+		os.Getenv("DB_HOST"),
+		os.Getenv("DB_PORT"),
+		os.Getenv("DB_USER"),
+		os.Getenv("DB_PASSWORD"),
+		os.Getenv("DB_NAME"))
+
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return nil, err
+	}
+
+	retries := 30
+	for retries > 0 {
+		err = db.Ping()
+		if err == nil {
+			log.Println("Successfully connected to database")
+			return db, nil
+		}
+
+		log.Printf("Could not connect to database. Retrying in 2 seconds... (%d retries left)", retries)
+		time.Sleep(2 * time.Second)
+		retries--
+	}
+
+	return nil, fmt.Errorf("failed to connect to database after 30 retries: %w", err)
 }
 
 func (p *PostgresDB) Close() error {

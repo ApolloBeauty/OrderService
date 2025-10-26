@@ -4,15 +4,33 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	stan "github.com/nats-io/stan.go"
 )
 
 func main() {
-	sc, err := stan.Connect("test-cluster", "order-publisher-1", stan.NatsURL("nats://localhost:4222"))
+	natsHost := getEnv("NATS_HOST", "localhost")
+	natsPort := getEnv("NATS_PORT", "4222")
+	natsURL := fmt.Sprintf("nats://%s:%s", natsHost, natsPort)
+
+	var sc stan.Conn
+	var err error
+	maxRetries := 10
+
+	for i := 0; i < maxRetries; i++ {
+		sc, err = stan.Connect("test-cluster", "order-publisher-1", stan.NatsURL(natsURL))
+		if err == nil {
+			log.Println("✓ Connected to NATS Streaming")
+			break
+		}
+		log.Printf("Waiting for NATS Streaming... attempt %d/%d", i+1, maxRetries)
+		time.Sleep(2 * time.Second)
+	}
+
 	if err != nil {
-		log.Fatalf("Failed to connect to NATS Streaming: %v", err)
+		log.Fatalf("Failed to connect to NATS Streaming after %d attempts: %v", maxRetries, err)
 	}
 	defer sc.Close()
 
@@ -88,5 +106,12 @@ func main() {
 		log.Printf("✓ Published order: %s", order["order_uid"])
 	}
 
-	log.Println("Done! All orders published.")
+	log.Println("✓ Done! All 4 orders published.")
+}
+
+func getEnv(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
 }

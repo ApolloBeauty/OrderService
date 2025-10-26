@@ -1,60 +1,74 @@
 services:
   nats:
-    image: nats:2.10-alpine
-    command: ["-js"]
+    image: nats-streaming:latest
+    container_name: nats-streaming
     ports:
       - "4222:4222"
-    restart: unless-stopped
-
-  nats-streaming:
-    image: nats-streaming:0.25.6-alpine
-    depends_on:
-      - nats
-    command: >
-      --cluster_id test-cluster
-      --store memory
-      --nats_server nats://nats:4222
-    restart: unless-stopped
+      - "8222:8222"
+    command: ["-p", "4222", "-m", "8222", "-cid", "test-cluster"]
+    networks:
+      - orderservice-network
 
   postgres:
     image: postgres:15-alpine
+    container_name: orderservice-db
     environment:
-      - POSTGRES_DB=orders_db
-      - POSTGRES_USER=orders_user
-      - POSTGRES_PASSWORD=0421
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: orders
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./setup.sql:/docker-entrypoint-initdb.d/01-setup.sql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U orders_user -d orders_db"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
+      - ./setup.sql:/docker-entrypoint-initdb.d/setup.sql
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - orderservice-network
 
-  app:
-    build: .
+  orderservice:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: orderservice-api
     ports:
       - "8080:8080"
     environment:
+      - NATS_HOST=nats
+      - NATS_PORT=4222
+      - NATS_CLUSTER_ID=test-cluster
       - DB_HOST=postgres
       - DB_PORT=5432
-      - DB_USER=orders_user
-      - DB_PASSWORD=0421
-      - DB_NAME=orders_db
-      - NATS_URL=nats://nats:4222
-      - NATS_CLUSTER_ID=test-cluster
-      - STAN_CLIENT_ID=order-service-1
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_NAME=orders
     depends_on:
-      postgres:
-        condition: service_started
-      nats:
-        condition: service_started
-      nats-streaming:
-        condition: service_started
-    restart: unless-stopped
+      - postgres
+      - nats
+    volumes:
+      - ./static:/static
+    networks:
+      - orderservice-network
+    restart: on-failure
+    command: sh -c "sleep 10 && /orderservice"
+
+  publisher:
+    build:
+      context: .
+      dockerfile: Dockerfile.publisher
+    container_name: orderservice-publisher
+    environment:
+      - NATS_HOST=nats
+      - NATS_PORT=4222
+    depends_on:
+      - nats
+      - orderservice
+    networks:
+      - orderservice-network
+    profiles:
+      - tools
+
+networks:
+  orderservice-network:
+    driver: bridge
 
 volumes:
-  postgres_data:
+  postgres-data:

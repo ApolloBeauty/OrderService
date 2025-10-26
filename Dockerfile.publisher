@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1
+
+FROM golang:1.24-alpine AS build-stage
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+# Собираем publisher
+RUN CGO_ENABLED=0 GOOS=linux go build -o /publisher ./cmd/publisher
+
+FROM alpine:latest AS production-stage
+
+WORKDIR /
+
+COPY --from=build-stage /publisher /publisher
+
+CMD ["/publisher"]

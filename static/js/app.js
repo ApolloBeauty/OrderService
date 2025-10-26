@@ -113,7 +113,7 @@ function displayOrder(order) {
     
     if (order.delivery) {
         html += '<div class="order-section">';
-        html += '<h3>Информация о доставке 📦</h3>';
+        html += '<h3>Информация о доставке</h3>';
         html += '<div class="info-grid">';
         html += infoItem('Получатель', order.delivery.name || 'N/A');
         html += infoItem('Телефон', order.delivery.phone || 'N/A');
@@ -127,7 +127,7 @@ function displayOrder(order) {
     
     if (order.payment) {
         html += '<div class="order-section">';
-        html += '<h3>Информация об оплате 💳</h3>';
+        html += '<h3>Информация об оплате</h3>';
         html += '<div class="info-grid">';
         html += infoItem('Транзакция', order.payment.transaction || 'N/A');
         html += infoItem('Валюта', order.payment.currency || 'N/A');
@@ -141,7 +141,7 @@ function displayOrder(order) {
     }
 
     html += '<div class="order-section">';
-    html += '<h3>Товары 🛍️</h3>';
+    html += '<h3>Товары</h3>';
     
     if (order.items && Array.isArray(order.items) && order.items.length > 0) {
         html += '<div class="items-list">';
@@ -274,9 +274,7 @@ function clearResults() {
     resultDiv.classList.remove('show');
 }
 
-// Уведомления
 function showNotification(message, type = 'info') {
-    // Простая реализация уведомления
     const notification = document.createElement('div');
     notification.className = `notification notification-${type}`;
     notification.textContent = message;

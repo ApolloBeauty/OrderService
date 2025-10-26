@@ -1,4 +1,4 @@
-FROM golang:1.24-alpine
+FROM golang:1.24-alpine AS build-stage
 
 WORKDIR /app
 
@@ -7,7 +7,16 @@ RUN go mod download
 
 COPY . .
 
-RUN go build -o order-service ./cmd/service/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -o /orderservice ./cmd/service
+
+FROM alpine:latest AS production-stage
+
+WORKDIR /
+
+COPY --from=build-stage /orderservice /orderservice
+
+COPY --from=build-stage /app/static /static
 
 EXPOSE 8080
-CMD ["./order-service"]
+
+CMD ["/orderservice"]
